@@ -77,3 +77,17 @@ __recovery/
 
 # Castalia statistics file (since XE7 Castalia is distributed with Delphi)
 *.stat
+
+# Lazarus / Free Pascal
+.build/
+bin/
+lib/
+backup/
+*.ppu
+*.compiled
+*.or
+*.lps
+*.log
+
+# Handleiding van M-Audio: auteursrechtelijk beschermd, niet in de repository
+docs/*.pdf
