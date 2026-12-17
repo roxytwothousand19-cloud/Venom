@@ -181,8 +181,8 @@ Aan/uit-waarden: 0–63 = uit, 64–127 = aan.
 ## Onduidelijk in de handleiding
 
 - **ACK en NAK:** de tabel met opdrachten zegt `7E` = ACK en `7F` = NAK. De uitleg over de
-  handshake zegt `7E` = NAK en `7F` = ACK, en het ACK-voorbeeld noemt `7F` "Cancel". Uitzoeken met
-  een echt apparaat.
+  handshake zegt `7E` = NAK en `7F` = ACK, en het ACK-voorbeeld noemt `7F` "Cancel". `uVenomSysEx`
+  volgt de meerderheid (`7F` = ACK, `7E` = NAK). Uitzoeken met een echt apparaat.
 - **Bank in addr2:** volgens "Address Patch Format" betekent addr2 `0` = alles en `1` = een patch.
   Bij Recall/Store staat in addr2 het banknummer (Bank B = `02`, Bank D = `04`), en het
   naamvoorbeeld noemt addr2 = `01` "Bank A". Waarschijnlijk is het banknummer 1-based en betekent
