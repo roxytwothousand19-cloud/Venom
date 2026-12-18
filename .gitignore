@@ -80,6 +80,7 @@ __recovery/
 
 # Lazarus / Free Pascal
 .build/
+.snap/
 bin/
 lib/
 backup/
