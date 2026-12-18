@@ -13,7 +13,15 @@ default style met het kleurenschema van de VSR-880. De gedeelde code staat in `.
 | FX | Kanaal (volume, pan, sends, insert FX), EQ, tremolo, auto wah, compressor, distortion, band pass, reducer |
 | AUX | Reverb, delay, programmavolume en master-EQ, arpeggiator |
 | PATCH | Naam, edit buffer ophalen/sturen, INIT, `.syx` openen/bewaren, RECALL en STORE in het geheugen van de Venom |
-| MIDI | Poorten, device-ID, verbindingstest (firmwareversie), logboek |
+| MIDI | De gekozen poort, device-ID, MIDI CHECK, NEXT PORT, logboek |
+
+**MIDI-paneel (MIDI SETUP).** Werkt zoals het MIDI-tabblad van de VSR-recorder (`uRolandWatch` en
+`TRolandMidiView` uit RolandShared): het zweeft midden boven de pagina's en opent bij het opstarten
+vanzelf als de Venom nog niet te bedienen is. Regels: MIDI port, MIDI OUT (TX), MIDI IN (RX) en Venom
+answers (met de firmwareversie). De Venom is geen Roland: elk geldig Venom-bericht telt als antwoord, en
+bij elke vraag gaat ook een versieverzoek mee. Een klik op de poortregel probeert de volgende poort met
+een ingang en een uitgang met dezelfde naam; een klik op een andere regel start een verse test. Zonder
+bewaarde poort kiest de editor bij het opstarten de eerste poort met `Venom` in de naam.
 
 Alles gaat over het Single-programma in de edit buffer. Een knop wordt meteen verstuurd als
 losse parameter (SysEx, zonder checksum); GET FROM VENOM en SEND TO VENOM sturen de hele Single als
@@ -21,7 +29,7 @@ dump (met checksum en ACK).
 
 De instellingen (poorten, device-ID) staan in `Venom.ini` naast het programma.
 
-`Venom -snap <voorvoegsel> [single.syx]` schrijft elke pagina als PNG (alleen Lazarus), om het
+`Venom -snap <voorvoegsel> [single.syx]` schrijft elke pagina en het MIDI-paneel als PNG (alleen Lazarus), om het
 uiterlijk te controleren.
 
 ## Bouwen
@@ -56,10 +64,12 @@ nagebootste verbinding.
 | `uVenomPage` | Basis van de pagina's: maakt knoppen en steppers uit de parametertabel |
 | `uVenomPages` | VOICE, FILTER, MOD, FX, AUX |
 | `uVenomPagePatch`, `uVenomPageMidi` | PATCH en MIDI |
-| `uVenomFrame` | Kop, display, tabbladen en pagina's |
+| `uVenomFrame` | Kop, display, tabbladen, pagina's en het MIDI-paneel |
 | `uVenomMain` | Het venster |
 
 ## Bekende beperkingen
+- Het MIDI-paneel kiest een poort die als ingang en als uitgang dezelfde naam heeft. Aparte in- en
+  uitgangen met verschillende namen zijn niet meer te kiezen.
 - Nog niet getest met een echte Venom.
 - Alleen het Single-programma; Multi, Global en arp-patterns nog niet.
 - ACK en NAK: de handleiding spreekt zichzelf tegen; `uVenomSysEx` gebruikt `7F` = ACK en `7E` = NAK.

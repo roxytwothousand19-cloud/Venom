@@ -16,7 +16,7 @@ uses
 {$ELSE}
   System.SysUtils, System.Classes,
 {$ENDIF}
-  uRolandSysEx, uRolandChannel, uRolandConnection, uMidiMessages, uSysExFile, uVenomSysEx, uVenomParams,
+  uRolandSysEx, uRolandChannel, uRolandConnection, uRolandWatch, uMidiMessages, uSysExFile, uVenomSysEx, uVenomParams,
   uVenomPatch, uVenomSettings;
 
 type
@@ -26,6 +26,7 @@ type
   TVenomSession = class
   private
     FChannel: TRolandChannel;
+    FWatch: TRolandWatch;
     FQueue: TRolandSendQueue;
     FSingle: TVenomSingle;
     FStatus: string;
@@ -40,6 +41,8 @@ type
     procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
     procedure SingleChange(Sender: TObject; AOffset, AValue: Integer);
     procedure SetStatus(const AValue: string);
+    function WatchOpen(Sender: TObject; const AInName, AOutName: string): Boolean;
+    procedure WatchAsk(Sender: TObject);
     procedure StartWait(AWait: TVenomWait);
     procedure HandleDump(const AMsg: TVenomMessage);
     procedure HandleAck(AOk: Boolean);
@@ -56,6 +59,9 @@ type
       zegt waarom. }
     function Connect: Boolean;
     procedure Disconnect;
+    { Verbindt bij het opstarten: de poorten uit Settings, of anders de eerste poort met 'Venom' in
+      de naam. Daarna kiest Watch (het MIDI-paneel) de poort; die komt dan ook in Settings. }
+    procedure Start(ANowMs: Int64);
     function Connected: Boolean;
     { Verwerkt wat er binnenkomt, stuurt hooguit een wachtend bericht en bewaakt de wachttijd. }
     procedure Poll(ANowMs: Int64);
@@ -84,6 +90,9 @@ type
 
     property Single: TVenomSingle read FSingle;
     property Channel: TRolandChannel read FChannel;
+    { De bewaking van de verbinding voor het MIDI-paneel. De Venom is geen Roland: elk geldig
+      Venom-bericht telt als antwoord (NoteAnswer), en bij elke vraag gaat ook een versieverzoek mee. }
+    property Watch: TRolandWatch read FWatch;
     property Status: string read FStatus;
     property Log: TStringList read FLog;
     { True als de Venom sinds het verbinden iets heeft teruggestuurd. }
@@ -113,6 +122,9 @@ begin
   // het Roland-profiel wordt niet gebruikt: alle Venom-berichten gaan via SendNow en OnMidi
   FChannel := TRolandChannel.Create(RolandProfile([$00], 1), 0, 40, 'Venom');
   FChannel.OnMidi := ChannelMidi;
+  FWatch := TRolandWatch.Create(FChannel);
+  FWatch.OnOpen := WatchOpen;
+  FWatch.OnAsk := WatchAsk;
   FQueue := TRolandSendQueue.Create(cParamIntervalMs);
   FSingle := TVenomSingle.Create;
   FSingle.OnUserChange := SingleChange;
@@ -123,6 +135,7 @@ end;
 destructor TVenomSession.Destroy;
 begin
   FChannel.OnMidi := nil;
+  FWatch.Free;
   FChannel.Free;
   FLog.Free;
   FSingle.Free;
@@ -161,6 +174,25 @@ end;
 function TVenomSession.Connected: Boolean;
 begin
   Result := IsConnected;
+end;
+
+function TVenomSession.WatchOpen(Sender: TObject; const AInName, AOutName: string): Boolean;
+begin
+  Settings.InPort := AInName;
+  Settings.OutPort := AOutName;
+  Result := Connect;
+end;
+
+procedure TVenomSession.WatchAsk(Sender: TObject);
+begin
+  RequestVersion;
+end;
+
+procedure TVenomSession.Start(ANowMs: Int64);
+begin
+  FWatch.SetPorts(Settings.InPort, Settings.OutPort);
+  if FWatch.PreferPort('Venom') then
+    FWatch.Connect(ANowMs);
 end;
 
 function TVenomSession.Connect: Boolean;
@@ -264,6 +296,7 @@ var
 begin
   if not ParseVenom(AMsg, lMsg) then
     Exit;
+  FWatch.NoteAnswer;
   if not FAnswered then
   begin
     FAnswered := True;
@@ -271,7 +304,8 @@ begin
   end;
   case lMsg.Kind of
     vkVersion:
-      if Length(lMsg.Data) > 0 then
+      // het MIDI-paneel vraagt regelmatig opnieuw: alleen melden als de versie nieuw is
+      if (Length(lMsg.Data) > 0) and (FVersion <> Trim(AsciiText(lMsg.Data))) then
       begin
         FVersion := Trim(AsciiText(lMsg.Data));
         SetStatus('Venom firmware ' + FVersion);

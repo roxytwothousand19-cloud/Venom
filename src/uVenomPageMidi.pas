@@ -4,62 +4,69 @@ unit uVenomPageMidi;
   {$MODE Delphi}
 {$ENDIF}
 
-{ De pagina MIDI: poorten en device-ID, de controles van de verbinding (het gedeelde MIDI-tabblad)
-  en het logboek. }
+{ De pagina MIDI: de gekozen poort, het device-ID, de knop voor het MIDI-paneel en het logboek. De
+  poort kies je op het MIDI-paneel (zoals bij de VSR-recorder); VenomMidiChecks maakt de regels van
+  dat paneel. }
 
 interface
 
 uses
 {$IFDEF FPC}
-  Classes, SysUtils,
+  Classes, SysUtils, uGfxLcl,
 {$ELSE}
-  System.Classes, System.SysUtils,
+  System.Classes, System.SysUtils, FMX.Types,
 {$ENDIF}
-  uStylePage, uStyleStepper, uStyleList, uStylePlatform, uRolandMidiView, uRolandChannel,
-  uVenomSession, uVenomPage;
+  uStylePage, uStyleStepper, uStyleList, uStylePlatform, uRolandChannel, uRolandMidiCheck,
+  uRolandWatch, uVenomSession, uVenomPage;
 
 type
   TVenomMidiPage = class(TVenomPage)
   private
-    FIn, FOut, FDevice: TStyleStepper;
-    FView: TRolandMidiView;
+    FDevice: TStyleStepper;
+    FPortText: Integer;
+    FShownPort: string;
     FLog: TStyleList;
     FLogRevision: Integer;
-    FShownChecks: string;
-    FOnClose: TNotifyEvent;
-    procedure ViewClose(Sender: TObject);
-    procedure FillPorts;
-    procedure PortChange(Sender: TObject);
+    FOnShowChecks: TNotifyEvent;
     procedure DeviceChange(Sender: TObject);
-    procedure ConnectClick(Sender: TObject);
-    procedure DisconnectClick(Sender: TObject);
-    procedure RefreshClick(Sender: TObject);
-    procedure CheckClick(Sender: TObject; AIndex: Integer);
+    procedure ChecksClick(Sender: TObject);
+    procedure NextPortClick(Sender: TObject);
     function GetLogLine(Sender: TObject; AIndex: Integer): string;
-    procedure UpdateChecks;
   public
     procedure Setup(ASession: TVenomSession); override;
-    { Regelmatig aanroepen: werkt de controles en het logboek bij. }
+    { Regelmatig aanroepen: werkt de poort en het logboek bij. }
     procedure Tick;
-    { De X van het MIDI-tabblad. }
-    property OnClose: TNotifyEvent read FOnClose write FOnClose;
+    { De knop MIDI CHECK: de host toont het MIDI-paneel. }
+    property OnShowChecks: TNotifyEvent read FOnShowChecks write FOnShowChecks;
   end;
 
+{ De regels van het MIDI-paneel: de vier van de VSR (poort, TX, RX, de Venom antwoordt). De
+  antwoordregel toont de firmwareversie. }
+function VenomMidiChecks(ASession: TVenomSession; ANowMs: Int64): TMidiChecks;
+
 implementation
+
+function VenomMidiChecks(ASession: TVenomSession; ANowMs: Int64): TMidiChecks;
+begin
+  Result := RolandWatchChecks(ASession.Watch, ANowMs, 'Venom',
+    'No answer from the Venom. Check the USB or MIDI cables|and the DEVICE ID (MIDI page and the Venom).');
+  if Result[3].Ok and (ASession.Version <> '') then
+    Result[3].Detail := 'Firmware ' + ASession.Version;
+end;
 
 procedure TVenomMidiPage.Setup(ASession: TVenomSession);
 begin
   inherited Setup(ASession);
 
   AddPanel(8, 8, 352, 287, 'CONNECTION');
-  FIn := AddStepper(22, 36, 324, 24, 'MIDI IN', 90, PortChange);
-  FOut := AddStepper(22, 66, 324, 24, 'MIDI OUT', 90, PortChange);
-  FDevice := AddStepper(22, 96, 324, 24, 'DEVICE ID', 90, DeviceChange);
+  AddText(22, 36, 90, 24, 'MIDI PORT', 9);
+  FPortText := AddText(112, 36, 234, 24, '', 9, TTextAlign.Leading, True);
+  FDevice := AddStepper(22, 66, 324, 24, 'DEVICE ID', 90, DeviceChange);
   FDevice.SetNumbers(0, 127);
   FDevice.SetIndexSilent(Session.Settings.DeviceId);
-  AddButton(22, 134, 100, 28, 'CONNECT', ConnectClick);
-  AddButton(128, 134, 100, 28, 'DISCONNECT', DisconnectClick);
-  AddButton(234, 134, 112, 28, 'PORTS', RefreshClick);
+  AddButton(22, 104, 158, 28, 'MIDI CHECK', ChecksClick);
+  AddButton(188, 104, 158, 28, 'NEXT PORT', NextPortClick);
+  AddText(22, 146, 324, 16, 'MIDI CHECK shows whether the Venom answers.', 8);
   AddText(22, 176, 324, 16, 'DEVICE ID 127 is used in the examples', 8);
   AddText(22, 194, 324, 16, 'of the manual.', 8);
   AddText(22, 220, 324, 16, 'Windows: long SysEx (GET, SEND, OPEN)', 8);
@@ -71,70 +78,8 @@ begin
   FLog.OnGetLine := GetLogLine;
   AddControl(FLog, 18, 328, 884, 184);
 
-  FView := TRolandMidiView.Create(Self);
-  FView.Parent := Self;
-  PlaceControl(FView, 368, 8, 544, 287);
-  FView.Title := 'VENOM';
-  FView.OnCheckClick := CheckClick;
-  FView.OnClose := ViewClose;
-  FView.OkText := 'THE VENOM IS CONNECTED';
-  FView.NotOkText := 'THE VENOM CANNOT BE CONTROLLED YET';
-
-  FillPorts;
-  UpdateChecks;
-end;
-
-procedure TVenomMidiPage.FillPorts;
-var
-  lIns, lOuts: TStringList;
-
-  procedure Fill(AStepper: TStyleStepper; APorts: TStringList; var AChosen: string);
-  var
-    lI, lFound: Integer;
-  begin
-    AStepper.Items.Clear;
-    lFound := -1;
-    for lI := 0 to APorts.Count - 1 do
-    begin
-      AStepper.Items.Add(RolandStripPortIndex(APorts[lI]));
-      if (AChosen <> '') and (AStepper.Items[lI] = AChosen) then
-        lFound := lI;
-    end;
-    if lFound >= 0 then
-      AStepper.SetIndexSilent(lFound)
-    else if AStepper.Items.Count > 0 then
-    begin
-      AStepper.SetIndexSilent(0);
-      if AChosen = '' then
-        AChosen := AStepper.Text;
-    end;
-  end;
-
-begin
-  lIns := TStringList.Create;
-  lOuts := TStringList.Create;
-  try
-    Session.Channel.ListPorts(lIns, lOuts);
-    Fill(FIn, lIns, Session.Settings.InPort);
-    Fill(FOut, lOuts, Session.Settings.OutPort);
-  finally
-    lOuts.Free;
-    lIns.Free;
-  end;
-end;
-
-procedure TVenomMidiPage.ViewClose(Sender: TObject);
-begin
-  if Assigned(FOnClose) then
-    FOnClose(Self);
-end;
-
-procedure TVenomMidiPage.PortChange(Sender: TObject);
-begin
-  Session.Settings.InPort := FIn.Text;
-  Session.Settings.OutPort := FOut.Text;
-  if Session.Connected then
-    Session.Connect;
+  FShownPort := #0;
+  Tick;
 end;
 
 procedure TVenomMidiPage.DeviceChange(Sender: TObject);
@@ -142,68 +87,33 @@ begin
   Session.Settings.DeviceId := FDevice.ItemIndex;
 end;
 
-procedure TVenomMidiPage.ConnectClick(Sender: TObject);
+procedure TVenomMidiPage.ChecksClick(Sender: TObject);
 begin
-  Session.Settings.InPort := FIn.Text;
-  Session.Settings.OutPort := FOut.Text;
-  Session.Connect;
-  UpdateChecks;
+  if Assigned(FOnShowChecks) then
+    FOnShowChecks(Self);
 end;
 
-procedure TVenomMidiPage.DisconnectClick(Sender: TObject);
+procedure TVenomMidiPage.NextPortClick(Sender: TObject);
 begin
-  Session.Disconnect;
-  UpdateChecks;
-end;
-
-procedure TVenomMidiPage.RefreshClick(Sender: TObject);
-begin
-  FillPorts;
-end;
-
-procedure TVenomMidiPage.CheckClick(Sender: TObject; AIndex: Integer);
-begin
-  if (AIndex = 0) or not Session.Connected then
-    ConnectClick(Sender)
-  else
-    Session.RequestVersion;
-end;
-
-procedure TVenomMidiPage.UpdateChecks;
-var
-  lChecks: TMidiChecks;
-  lKey: string;
-  lI: Integer;
-
-  procedure Add(AIndex: Integer; const ACaption, ADetail, AFix: string; AOk: Boolean);
-  begin
-    lChecks[AIndex].Caption := ACaption;
-    lChecks[AIndex].Detail := ADetail;
-    lChecks[AIndex].Fix := AFix;
-    lChecks[AIndex].Ok := AOk;
-    lChecks[AIndex].Clickable := True;
-  end;
-
-begin
-  lChecks := nil;
-  SetLength(lChecks, 2);
-  Add(0, 'MIDI ports', Session.Settings.InPort + ' / ' + Session.Settings.OutPort,
-    'Choose the ports on the left and click here.', Session.Connected);
-  Add(1, 'Venom answers', 'Firmware version request',
-    'Power on, USB or MIDI cables, same DEVICE ID.|Click to test again.', Session.Answered);
-  lKey := '';
-  for lI := 0 to High(lChecks) do
-    lKey := lKey + lChecks[lI].Detail + IntToStr(Ord(lChecks[lI].Ok)) + ';';
-  if lKey <> FShownChecks then
-  begin
-    FShownChecks := lKey;
-    FView.SetChecks(lChecks);
-  end;
+  Session.Watch.CyclePort(NowMs);
+  Tick;
 end;
 
 procedure TVenomMidiPage.Tick;
+var
+  lPort: string;
 begin
-  UpdateChecks;
+  if Session.Settings.OutPort = '' then
+    lPort := 'none - click NEXT PORT'
+  else
+    lPort := RolandStripPortIndex(Session.Settings.OutPort);
+  if not Session.Connected then
+    lPort := lPort + ' (closed)';
+  if lPort <> FShownPort then
+  begin
+    FShownPort := lPort;
+    SetText(FPortText, lPort);
+  end;
   if FLogRevision <> Session.LogRevision then
   begin
     FLogRevision := Session.LogRevision;

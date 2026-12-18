@@ -79,10 +79,11 @@ begin
     FSnapPrefix := ParamStr(2);
     if ParamCount >= 3 then
       FSession.LoadSingle(ParamStr(3));
-    FFrame.ShowPage(0);
+    FFrame.AutoShowChecks := False;
+    FFrame.ShowSnap(0);
   end
-  else if (FSession.Settings.InPort <> '') and (FSession.Settings.OutPort <> '') then
-    FSession.Connect;
+  else
+    FSession.Start(NowMs);
 
   FTimer := TTimer.Create(Self);
   if FSnapPrefix <> '' then
@@ -138,8 +139,8 @@ begin
     lImage.Free;
   end;
   Inc(FSnapPage);
-  if FSnapPage < VENOM_PAGE_COUNT then
-    FFrame.ShowPage(FSnapPage)
+  if FSnapPage < FFrame.SnapCount then
+    FFrame.ShowSnap(FSnapPage)
   else
     Close;
 end;
