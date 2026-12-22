@@ -18,7 +18,7 @@ uses
 {$ELSE}
   System.Classes, System.SysUtils, System.UITypes, FMX.Types, FMX.Forms, FMX.Graphics,
 {$ENDIF}
-  uTheme, uStylePlatform, uVenomSettings, uVenomSession, uVenomFrame;
+  uTheme, uStylePlatform, uVenomSettings, uVenomSession, uVenomFrame, uRolandPaths;
 
 type
   { Het hoofdvenster van de editor. }
@@ -66,7 +66,7 @@ begin
   Position := TFormPosition.ScreenCenter;
 {$ENDIF}
 
-  FSettingsFile := ChangeFileExt(ParamStr(0), '.ini');
+  FSettingsFile := RolandIniName;
   FSession := TVenomSession.Create;
   FSession.Settings := LoadVenomSettings(FSettingsFile);
   FFrame := TVenomFrame.Create(Self);

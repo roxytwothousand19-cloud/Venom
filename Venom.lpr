@@ -9,7 +9,7 @@ uses
   Interfaces, Forms, uVenomMain, uRolandWatch,
   uKnobModel, uRolandMidiView, RtMidi, uDraw, uGfxLcl, uStyleControl, uStyleKnob, uStyleLcd,
   uStyleList, uStylePad, uStylePage, uStylePlatform, uStyleStepper, uTheme, uToolButton,
-  uMidiMessages, uRolandChannel, uRolandConnection, uRolandMidiCheck, uRolandSysEx, uSysExFile,
+  uMidiMessages, uRolandChannel, uRolandConnection, uRolandPaths, uRolandMidiCheck, uRolandSysEx, uSysExFile,
   uVenomFrame, uVenomPageMidi, uVenomPage, uVenomPagePatch, uVenomPages, uVenomParams, uVenomPatch,
   uVenomSession, uVenomSettings, uVenomSysEx;
 
